@@ -24,6 +24,7 @@ from x402.http.middleware.fastapi import PaymentMiddlewareASGI
 from x402.mechanisms.evm.exact import ExactEvmServerScheme
 from x402.schemas import Network
 from x402.server import x402ResourceServer
+from x402.extensions.bazaar import declare_discovery_extension, OutputConfig
 
 logger = logging.getLogger(__name__)
 
@@ -35,7 +36,7 @@ _HTTPS_URL_RE = re.compile(r"^https://[a-zA-Z0-9][a-zA-Z0-9.-]+[a-zA-Z0-9](:\d+)
 # ── Configuration (loaded from env) ─────────────────────────────────
 
 INJECTIVE_ADDRESS: Optional[str] = None
-INJECTIVE_NETWORK: Network = "eip155:2525"  # Injective mainnet
+INJECTIVE_NETWORK: Network = "eip155:1776"  # Injective EVM mainnet
 X402_FACILITATOR_URL: Optional[str] = None
 
 # Default pricing
@@ -124,6 +125,20 @@ def wrap_with_x402(app) -> Optional[PaymentMiddlewareASGI]:
             ],
             mime_type="application/json",
             description="Chat with Injective AI agent — trading, balances, staking",
+            extensions=declare_discovery_extension(
+                input={"message": "What is my INJ balance?"},
+                input_schema={
+                    "type": "object",
+                    "properties": {
+                        "message": {"type": "string", "description": "User prompt for the agent"}
+                    },
+                    "required": ["message"],
+                },
+                body_type="json",
+                output=OutputConfig(
+                    example={"response": "Your INJ balance is 12.5 INJ", "session_id": "abc123"}
+                ),
+            ),
         ),
         "GET /history": RouteConfig(
             accepts=[
@@ -136,6 +151,19 @@ def wrap_with_x402(app) -> Optional[PaymentMiddlewareASGI]:
             ],
             mime_type="application/json",
             description="View chat history for a session",
+            extensions=declare_discovery_extension(
+                input={"session_id": "abc123"},
+                input_schema={
+                    "type": "object",
+                    "properties": {
+                        "session_id": {"type": "string", "description": "Session identifier"}
+                    },
+                    "required": ["session_id"],
+                },
+                output=OutputConfig(
+                    example={"history": [{"role": "user", "content": "hi"}]}
+                ),
+            ),
         ),
     }
 

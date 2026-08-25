@@ -99,12 +99,22 @@ def test_invalid_https_url():
 
 # ── Config Tests ──────────────────────────────────────────────────────
 
+@pytest.fixture(autouse=True)
+def _isolate_env(monkeypatch):
+    """Isolate config tests from any local .env file.
+
+    load_x402_config() calls load_dotenv(), which can restore variables from a
+    developer's local .env and make these tests flaky. Clear both variables and
+    neutralize load_dotenv so each test validates unconfigured behavior.
+    """
+    monkeypatch.delenv("X402_PAY_TO_ADDRESS", raising=False)
+    monkeypatch.delenv("X402_FACILITATOR_URL", raising=False)
+    import x402_middleware
+    monkeypatch.setattr(x402_middleware, "load_dotenv", lambda *a, **k: None)
+
+
 def test_load_x402_config_missing():
     """Returns False when X402_PAY_TO_ADDRESS is not set."""
-    if "X402_PAY_TO_ADDRESS" in os.environ:
-        del os.environ["X402_PAY_TO_ADDRESS"]
-    if "X402_FACILITATOR_URL" in os.environ:
-        del os.environ["X402_FACILITATOR_URL"]
     assert load_x402_config() is False
 
 
@@ -118,8 +128,6 @@ def test_load_x402_config_invalid_address():
 def test_load_x402_config_missing_facilitator():
     """Returns False when facilitator URL is not set."""
     os.environ["X402_PAY_TO_ADDRESS"] = TEST_EVM_ADDRESS
-    if "X402_FACILITATOR_URL" in os.environ:
-        del os.environ["X402_FACILITATOR_URL"]
     assert load_x402_config() is False
 
 
@@ -134,10 +142,6 @@ def test_load_x402_config_present():
 
 def test_wrap_with_x402_no_config(app):
     """Returns None when x402 is not configured."""
-    if "X402_PAY_TO_ADDRESS" in os.environ:
-        del os.environ["X402_PAY_TO_ADDRESS"]
-    if "X402_FACILITATOR_URL" in os.environ:
-        del os.environ["X402_FACILITATOR_URL"]
     result = wrap_with_x402(app)
     assert result is None
 
@@ -145,7 +149,7 @@ def test_wrap_with_x402_no_config(app):
 def test_wrap_with_x402_configured(configured_app):
     """Returns middleware instance when configured."""
     result = wrap_with_x402(configured_app)
-    assert result is not None or True
+    assert result is not None
 
 
 # ── Discovery Endpoint Tests ─────────────────────────────────────────
@@ -211,8 +215,8 @@ async def test_ping_still_works():
 # ── Network Configuration Tests ───────────────────────────────────────
 
 def test_injective_network():
-    """Injective network is configured as EVM-compatible chain ID 2525."""
-    assert INJECTIVE_NETWORK == "eip155:2525"
+    """Injective network is configured as EVM-compatible chain ID 1776."""
+    assert INJECTIVE_NETWORK == "eip155:1776"
 
 
 def test_pricing_constants():
